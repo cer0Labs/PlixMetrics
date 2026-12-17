@@ -5,6 +5,7 @@ import { PlexServer } from '../types.js';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { buildJellyfinImageUrl, jellyfinAuthHeaders } from '../services/jellyfin.js';
 
 const router = Router();
 
@@ -32,6 +33,7 @@ const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB safety cap per image
 interface ImageCandidate {
     label: string;
     url: string;
+    headers?: Record<string, string>;
 }
 
 interface ImageFetchResult {
@@ -134,11 +136,32 @@ function buildImageCandidates(
     return candidates;
 }
 
+function parseDimension(value: unknown): number | undefined {
+    const parsed = parseInt(String(value), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 2000) : undefined;
+}
+
+function buildJellyfinImageCandidates(
+    server: PlexServer,
+    img: string,
+    width: unknown,
+    height: unknown
+): ImageCandidate[] {
+    const url = buildJellyfinImageUrl(
+        server.tautulli_url,
+        img,
+        parseDimension(width) ?? 300,
+        parseDimension(height)
+    );
+    if (!url) return [];
+    return [{ label: 'jellyfin', url, headers: jellyfinAuthHeaders(server.api_key_secret) }];
+}
+
 async function fetchImageCandidate(candidate: ImageCandidate): Promise<ImageFetchResult> {
     const response = await axios.get<ArrayBuffer>(candidate.url, {
         responseType: 'arraybuffer',
         timeout: 15000,
-        headers: { 'User-Agent': 'PlixMetrics/1.0' },
+        headers: { 'User-Agent': 'PlixMetrics/1.0', ...candidate.headers },
         validateStatus: (status) => status < 400,
         maxContentLength: MAX_IMAGE_SIZE,
         maxBodyLength: MAX_IMAGE_SIZE
@@ -205,7 +228,14 @@ router.get('/image', async (req: Request, res: Response) => {
         // (which it does aggressively during scroll) without leaving partial files
         // on disk and without races between the response stream and the file writer.
         // Poster artwork from Plex is typically 50-200 KB; 10 MB is a safety cap.
-        const candidates = buildImageCandidates(server, String(img), width, height);
+        const candidates = server.type === 'jellyfin'
+            ? buildJellyfinImageCandidates(server, String(img), width, height)
+            : buildImageCandidates(server, String(img), width, height);
+
+        if (candidates.length === 0) {
+            return res.status(400).send('Invalid image path');
+        }
+
         const errors: string[] = [];
         let image: ImageFetchResult | null = null;
 

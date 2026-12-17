@@ -9,8 +9,10 @@ interface SessionCardProps {
     hideBackground?: boolean;
 }
 
-export const SessionCard: React.FC<SessionCardProps> = ({ session, onUserClick, hideBackground }) => {
+export const SessionCard: React.FC<SessionCardProps> = ({ session, onUserClick: onUserClickProp, hideBackground }) => {
     const { t } = useTranslation();
+    // User details come from Tautulli's history, which Jellyfin servers don't have.
+    const onUserClick = session.server_type === 'jellyfin' ? undefined : onUserClickProp;
     // ... (rest of the code same until return)
     const getImageUrl = (path: string | undefined, serverId: number | string | undefined, w = 300) => {
         if (!path || !serverId) return '';
@@ -21,9 +23,18 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, onUserClick, 
     const timeLeftMs = (session.duration || 0) - (session.view_offset || 0);
     const timeLeftMins = Math.ceil(timeLeftMs / 60000);
 
-    const isShow = session.media_type === 'episode';
+    const isLive = !!session.is_live;
+    const isShow = !isLive && session.media_type === 'episode';
     const primaryTitle = isShow ? session.grandparent_title : session.title;
     const seasonInfo = isShow ? `S${session.parent_media_index} • E${session.media_index}` : '';
+
+    // Live TV: the poster is the program's image, or the channel logo when the guide has none.
+    const posterPath = isLive ? session.thumb : session.grandparent_thumb || session.thumb;
+    const posterIsLogo = isLive && !!session.thumb && session.thumb === session.channel_thumb;
+    // Channel next to the live badge; its name is left out when it is already the title.
+    const channelLabel = isLive
+        ? [session.channel_number, session.title === session.channel_name ? undefined : session.channel_name].filter(Boolean).join(' ')
+        : '';
 
     const formatTimeLeft = (mins: number) => {
         if (!Number.isFinite(mins) || mins < 0) return '';
@@ -61,9 +72,9 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, onUserClick, 
                 {/* Poster - Full height, crisp */}
                 <div className="h-full aspect-[2/3] rounded-md overflow-hidden shadow-md relative flex-shrink-0 bg-slate-900 ring-1 ring-white/10">
                     <img
-                        src={getImageUrl(session.grandparent_thumb || session.thumb, session.server_id, 180)}
+                        src={getImageUrl(posterPath, session.server_id, 180)}
                         alt={session.title}
-                        className="h-full w-full object-cover"
+                        className={posterIsLogo ? 'h-full w-full object-contain p-1.5' : 'h-full w-full object-cover'}
                         onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
                         loading="lazy"
                     />
@@ -88,9 +99,20 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, onUserClick, 
                         </div>
                     )}
 
-                    {/* Level 3: Episode Title / Year */}
+                    {/* Level 2 (live TV): badge + channel */}
+                    {isLive && (
+                        <div className="text-[10px] font-extrabold uppercase tracking-tighter mt-0.5 flex items-center gap-1 min-w-0">
+                            <span className="flex items-center gap-1 text-red-400 flex-shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                                {t('session.live')}
+                            </span>
+                            {channelLabel && <span className="text-slate-400 truncate">· {channelLabel}</span>}
+                        </div>
+                    )}
+
+                    {/* Level 3: Episode Title / Program subtitle / Year */}
                     <div className="text-[11px] text-slate-300 font-medium truncate mt-0.5 leading-tight">
-                        {isShow ? session.title : session.year}
+                        {isShow ? session.title : isLive ? session.subtitle : session.year}
                     </div>
 
                     {/* Level 4: Server - User */}
@@ -114,7 +136,7 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, onUserClick, 
                             {((session.bandwidth || 0) / 1000).toFixed(1)} Mbps
                         </div>
                         <div className="text-[12px] text-white font-bold tracking-tight leading-none">
-                            {formatTimeLeft(timeLeftMins)}
+                            {session.duration ? formatTimeLeft(timeLeftMins) : ''}
                         </div>
                     </div>
                 </div>
@@ -123,7 +145,7 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, onUserClick, 
             {/* Progress Bar - Thinner */}
             <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-slate-900/50">
                 <div
-                    className={`h-full ${session.status === 'paused' ? 'bg-amber-500' : 'bg-emerald-500'} transition-all duration-1000`}
+                    className={`h-full ${session.status === 'paused' ? 'bg-amber-500' : isLive ? 'bg-red-500' : 'bg-emerald-500'} transition-all duration-1000`}
                     style={{ width: `${progress}%` }}
                 ></div>
             </div>

@@ -1,6 +1,12 @@
+export type ServerType = 'tautulli' | 'jellyfin';
+
+export const SERVER_TYPES: readonly ServerType[] = ['tautulli', 'jellyfin'];
+
 export interface PlexServer {
     id: number;
     name: string;
+    type: ServerType;
+    /** Base URL of the server: Tautulli for 'tautulli', Jellyfin itself for 'jellyfin'. */
     tautulli_url: string;
     api_key_secret: string;
     created_at?: string;
@@ -12,7 +18,7 @@ export interface ActiveSession {
     user: string;
     player: string;
     status: 'playing' | 'paused' | 'buffering';
-    ip_address: string;
+    ip_address?: string;
     latitude?: number;
     longitude?: number;
     stream_container_decision?: string;
@@ -20,6 +26,7 @@ export interface ActiveSession {
     bandwidth?: number;
     server_name?: string;
     server_id?: number;
+    server_type?: ServerType;
     thumb?: string;
     grandparent_thumb?: string;
     art?: string;
@@ -31,6 +38,14 @@ export interface ActiveSession {
     view_offset?: number;
     progress_percent?: number;
     media_type?: 'movie' | 'episode' | 'track';
+    /** Live TV: title is the airing program (or the channel), duration/view_offset follow the program's schedule. */
+    is_live?: boolean;
+    channel_name?: string;
+    channel_number?: string;
+    /** Channel logo image path. */
+    channel_thumb?: string;
+    /** Secondary title, e.g. the episode title of a live TV program. */
+    subtitle?: string;
 }
 
 export interface NetworkStatus {

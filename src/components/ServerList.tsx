@@ -38,6 +38,7 @@ const ServerListItem: React.FC<{ server: PlexServer; onEdit: (server: PlexServer
                 <div className="min-w-0 flex flex-col items-start text-left">
                     <div className="font-medium text-slate-200 text-sm truncate w-full flex items-center gap-2">
                         {server.name}
+                        {server.type === 'jellyfin' && <span className="text-[10px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/20 leading-none">Jellyfin</span>}
                         {status === 'offline' && <span className="text-[10px] bg-red-500/10 text-red-400 px-1.5 py-0.5 rounded border border-red-500/20 leading-none">Offline</span>}
                     </div>
                     <div className="text-xs text-slate-500 truncate w-full text-left">{formatUrl(server.tautulli_url)}</div>

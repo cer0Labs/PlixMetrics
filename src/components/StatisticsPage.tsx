@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWatchStats } from '../hooks/useWatchStats';
-import { useServers } from '../hooks/useServers';
+import { useTautulliServers } from '../hooks/useServers';
 import { StatCard } from './StatCard';
 import { UserDetailsModal } from './UserDetailsModal';
 import { WatchStatsFilters } from '../types/statistics';
@@ -36,7 +36,7 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({ onAddServer }) =
     }, [filters]);
 
     // Fetch servers for the dropdown
-    const { servers, loading: serversLoading } = useServers();
+    const { servers, loading: serversLoading, liveOnlyCount } = useTautulliServers();
 
     // Fetch watch stats (only when this component is mounted and we have servers)
     const { data, isLoading, error } = useWatchStats(filters, servers.length > 0);
@@ -55,7 +55,7 @@ export const StatisticsPage: React.FC<StatisticsPageProps> = ({ onAddServer }) =
 
 
     if (!serversLoading && servers.length === 0) {
-        return <EmptyServersState onAddServer={onAddServer || (() => { })} />;
+        return <EmptyServersState onAddServer={onAddServer || (() => { })} liveOnly={liveOnlyCount > 0} />;
     }
 
     return (

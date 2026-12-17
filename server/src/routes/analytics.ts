@@ -13,7 +13,7 @@ router.get('/', async (req, res) => {
         const days = parseInt(req.query.days as string) || 30;
         const server_id = req.query.server_id as string;
 
-        let servers = getAllServersWithKeys();
+        let servers = getAllServersWithKeys('tautulli');
 
         if (servers.length === 0) {
             console.warn('[Analytics] No servers found in DB.');

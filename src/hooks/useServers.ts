@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import i18n from '../i18n';
 import { serversApi } from '../api/client';
-import { PlexServer } from '../types';
+import { PlexServer, isTautulliServer } from '../types';
 
 export const useServers = () => {
     const [servers, setServers] = useState<PlexServer[]>([]);
@@ -38,4 +38,14 @@ export const useServers = () => {
     };
 
     return { servers, loading, error, removeServer, refetch: fetchServers };
+};
+
+/**
+ * Servers that have Tautulli history, for stats, analytics and users.
+ * liveOnlyCount counts the servers left out (Jellyfin), which only report live sessions.
+ */
+export const useTautulliServers = () => {
+    const { servers: allServers, ...rest } = useServers();
+    const servers = useMemo(() => allServers.filter(isTautulliServer), [allServers]);
+    return { ...rest, servers, liveOnlyCount: allServers.length - servers.length };
 };

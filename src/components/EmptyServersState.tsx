@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 
 interface EmptyServersStateProps {
     onAddServer: () => void;
+    /** There are servers, but none with Tautulli history (only Jellyfin). */
+    liveOnly?: boolean;
 }
 
-export const EmptyServersState: React.FC<EmptyServersStateProps> = ({ onAddServer }) => {
+export const EmptyServersState: React.FC<EmptyServersStateProps> = ({ onAddServer, liveOnly = false }) => {
     const { t } = useTranslation();
 
     return (
@@ -42,11 +44,11 @@ export const EmptyServersState: React.FC<EmptyServersStateProps> = ({ onAddServe
             </div>
 
             <h2 className="text-3xl font-black text-white mb-4 tracking-tight">
-                {t('common.noServers')}
+                {liveOnly ? t('common.noTautulliServers') : t('common.noServers')}
             </h2>
 
             <p className="text-slate-400 max-w-md mb-10 text-lg leading-relaxed">
-                {t('common.addServerToStart')}
+                {liveOnly ? t('common.statsRequireTautulli') : t('common.addServerToStart')}
             </p>
 
             <button

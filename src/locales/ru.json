@@ -22,7 +22,9 @@
         "never": "Никогда",
         "unknownError": "Неизвестная ошибка",
         "noServers": "Серверы не добавлены",
-        "addServerToStart": "Добавьте сервер Tautulli, чтобы начать просматривать статистику."
+        "addServerToStart": "Добавьте сервер Tautulli, чтобы начать просматривать статистику.",
+        "noTautulliServers": "Нет серверов Tautulli",
+        "statsRequireTautulli": "Этот раздел использует историю воспроизведения Tautulli. Серверы Jellyfin показывают только свои активные сессии на дашборде."
     },
     "dashboard": {
         "activeStreams": "Активные потоки",
@@ -136,7 +138,7 @@
     },
     "serverModal": {
         "editServer": "Редактировать сервер",
-        "addServer": "Добавить сервер Tautulli",
+        "addServer": "Добавить сервер",
         "serverName": "Имя сервера",
         "serverNamePlaceholder": "Мой Plex сервер",
         "tautulliUrl": "URL Tautulli",
@@ -152,7 +154,14 @@
         "serverAdded": "Сервер \"{{name}}\" успешно добавлен",
         "failedToSave": "Не удалось сохранить сервер. Проверьте данные.",
         "manageServers": "Управление серверами",
-        "addNewServer": "Добавить новый сервер"
+        "addNewServer": "Добавить новый сервер",
+        "serverType": "Тип сервера",
+        "typeTautulli": "Plex (Tautulli)",
+        "typeJellyfin": "Jellyfin",
+        "jellyfinUrl": "URL Jellyfin",
+        "jellyfinUrlPlaceholder": "http://your-server-ip:8096",
+        "jellyfinApiKeyHint": "Создайте его в Jellyfin: Панель управления → API-ключи.",
+        "jellyfinLiveOnly": "Серверы Jellyfin показывают только активные сессии. Для статистики, аналитики и пользователей нужен Tautulli."
     },
     "serverList": {
         "loadingServers": "Загрузка серверов...",
@@ -164,7 +173,8 @@
     "session": {
         "hoursMinutesLeft": "Осталось {{h}}ч {{m}}м",
         "minutesLeft": "Осталось {{m}}м",
-        "viewUserProfile": "Профиль пользователя"
+        "viewUserProfile": "Профиль пользователя",
+        "live": "Прямой эфир"
     },
     "statCard": {
         "shareOnTelegram": "Поделиться в Telegram"

@@ -1,11 +1,143 @@
 import { Router } from 'express';
 import axios from 'axios';
 import { getAllServersWithKeys } from './servers.js';
-import { ActiveSession, NetworkStatus } from '../types.js';
+import { ActiveSession, NetworkStatus, PlexServer } from '../types.js';
 import { batchGeoLookup, lookupIp, saveGeoCache } from '../services/geoip.js';
 import { metadataCache, META_CACHE_DURATION_MS } from '../services/cache.js';
+import { fetchServerActivity, ServerActivity } from '../services/activity.js';
+import { fetchJellyfinUserNames } from '../services/jellyfin.js';
 
 const router = Router();
+
+interface ServerSummary {
+    plays_24h: number;
+    users: string[];
+}
+
+interface ServerActivityResult {
+    server: PlexServer;
+    activity: ServerActivity;
+}
+
+async function fetchTautulliSummary(server: PlexServer): Promise<ServerSummary> {
+    const [hRes, uRes] = await Promise.all([
+        axios.get(`${server.tautulli_url}/api/v2`, {
+            params: { apikey: server.api_key_secret, cmd: 'get_home_stats' },
+            timeout: 5000
+        }),
+        axios.get(`${server.tautulli_url}/api/v2`, {
+            params: { apikey: server.api_key_secret, cmd: 'get_users' },
+            timeout: 5000
+        })
+    ]);
+    const homeStats = hRes.data.response.data;
+    const usersData = uRes.data.response.data;
+
+    // Extract plays in 24h
+    let plays24h = 0;
+    if (Array.isArray(homeStats)) {
+        const activityStat = homeStats.find((s: any) => s.stat_id === 'latest_statistics');
+        if (activityStat && activityStat.rows) {
+            const dayRow = activityStat.rows.find((r: any) => r.is_total && r.range === 'day');
+            if (dayRow) plays24h = parseInt(dayRow.count || '0', 10);
+        }
+    }
+
+    // Extract unique users
+    const users = new Set<string>();
+    if (Array.isArray(usersData)) {
+        usersData.forEach((u: any) => {
+            if (u.username && u.username !== 'Local' && u.username !== 'None') {
+                users.add(u.username);
+            }
+        });
+    }
+
+    return { plays_24h: plays24h, users: Array.from(users) };
+}
+
+async function fetchJellyfinSummary(server: PlexServer): Promise<ServerSummary> {
+    // Jellyfin keeps no play history, so plays in the last 24h are unknown.
+    return { plays_24h: 0, users: await fetchJellyfinUserNames(server) };
+}
+
+/**
+ * Plays in the last 24h and known users of a server, cached for META_CACHE_DURATION_MS.
+ */
+async function fetchServerSummary(server: PlexServer): Promise<ServerSummary> {
+    const cacheKey = `server-${server.id}`;
+    const cached = metadataCache.get(cacheKey);
+    const now = Date.now();
+
+    if (cached && (now - cached.timestamp < META_CACHE_DURATION_MS)) {
+        return cached.stats as ServerSummary;
+    }
+
+    const summary = server.type === 'jellyfin'
+        ? await fetchJellyfinSummary(server)
+        : await fetchTautulliSummary(server);
+    metadataCache.set(cacheKey, { timestamp: now, stats: summary });
+    return summary;
+}
+
+/**
+ * Turns the streams of every online server into ActiveSessions, geolocating their IPs.
+ */
+async function toActiveSessions(results: ServerActivityResult[]): Promise<ActiveSession[]> {
+    const ipsToLookup: string[] = [];
+    for (const { activity } of results) {
+        for (const { session } of activity.streams) {
+            if ((!session.latitude || !session.longitude) && session.ip_address) {
+                ipsToLookup.push(session.ip_address);
+            }
+        }
+    }
+
+    // Batch geo lookup
+    const geoCache = await batchGeoLookup([...new Set(ipsToLookup)]);
+    const allSessions: ActiveSession[] = [];
+    const newGeoCache: Array<{ ip: string; lat: number; lon: number; city?: string; country?: string }> = [];
+
+    for (const { server, activity } of results) {
+        for (const { key, session } of activity.streams) {
+            let lat = session.latitude;
+            let lon = session.longitude;
+            const ip = session.ip_address;
+
+            if ((!lat || !lon) && ip && geoCache.has(ip)) {
+                const cached = geoCache.get(ip)!;
+                lat = cached.lat;
+                lon = cached.lon;
+            }
+
+            if ((!lat || !lon) && ip) {
+                const geo = lookupIp(ip);
+                if (geo) {
+                    lat = geo.lat;
+                    lon = geo.lon;
+                    newGeoCache.push({ ip, lat, lon, city: geo.city, country: geo.country });
+                }
+            }
+
+            allSessions.push({
+                ...session,
+                session_id: `${server.id}-${key}`,
+                latitude: lat,
+                longitude: lon,
+                server_name: server.name,
+                server_id: server.id,
+                server_type: server.type
+            });
+        }
+    }
+
+    // Save new geo cache entries
+    if (newGeoCache.length > 0) {
+        saveGeoCache(newGeoCache);
+    }
+
+    return allSessions;
+}
 
 /**
  * GET /api/network/status - Full network status (polled less frequently)
@@ -25,74 +157,16 @@ router.get('/status', async (req, res) => {
             });
         }
 
-        const now = Date.now();
-
         // Fetch data from all servers
         const results = await Promise.allSettled(
             servers.map(async (server) => {
                 try {
-                    const metaCacheKey = `server-${server.id}`;
-                    const cachedMeta = metadataCache.get(metaCacheKey);
+                    // Activity is always fresh; the summary is cached
+                    const activity = await fetchServerActivity(server);
+                    if (!activity) return null;
 
-                    let homeStats, usersData;
-
-                    // Fetch Activity (Always fresh)
-                    const activityRes = await axios.get(`${server.tautulli_url}/api/v2`, {
-                        params: { apikey: server.api_key_secret, cmd: 'get_activity' },
-                        timeout: 5000
-                    });
-
-                    if (activityRes.data.response.result !== 'success') return null;
-
-                    // Fetch or Cache Stats/Users
-                    if (cachedMeta && (now - cachedMeta.timestamp < META_CACHE_DURATION_MS)) {
-                        ({ homeStats, usersData } = cachedMeta.stats);
-                    } else {
-                        const [hRes, uRes] = await Promise.all([
-                            axios.get(`${server.tautulli_url}/api/v2`, {
-                                params: { apikey: server.api_key_secret, cmd: 'get_home_stats' },
-                                timeout: 5000
-                            }),
-                            axios.get(`${server.tautulli_url}/api/v2`, {
-                                params: { apikey: server.api_key_secret, cmd: 'get_users' },
-                                timeout: 5000
-                            })
-                        ]);
-                        homeStats = hRes.data.response.data;
-                        usersData = uRes.data.response.data;
-                        metadataCache.set(metaCacheKey, {
-                            timestamp: now,
-                            stats: { homeStats, usersData }
-                        });
-                    }
-
-                    // Extract plays in 24h
-                    let plays24h = 0;
-                    if (Array.isArray(homeStats)) {
-                        const activityStat = homeStats.find((s: any) => s.stat_id === 'latest_statistics');
-                        if (activityStat && activityStat.rows) {
-                            const dayRow = activityStat.rows.find((r: any) => r.is_total && r.range === 'day');
-                            if (dayRow) plays24h = parseInt(dayRow.count || '0', 10);
-                        }
-                    }
-
-                    // Extract unique active users
-                    const activeUserIds = new Set<string>();
-                    if (Array.isArray(usersData)) {
-                        usersData.forEach((u: any) => {
-                            if (u.username && u.username !== 'Local' && u.username !== 'None') {
-                                activeUserIds.add(u.username);
-                            }
-                        });
-                    }
-
-                    return {
-                        server_name: server.name,
-                        server_id: server.id,
-                        data: activityRes.data.response.data,
-                        plays_24h: plays24h,
-                        users: Array.from(activeUserIds)
-                    };
+                    const summary = await fetchServerSummary(server);
+                    return { server, activity, summary };
                 } catch (error) {
                     console.error(`[Network] Failed to fetch ${server.name}:`, error);
                     return null;
@@ -107,101 +181,26 @@ router.get('/status', async (req, res) => {
         let totalPlays24h = 0;
         let offlineServers = 0;
         const globalUniqueUsers = new Set<string>();
-        const ipsToLookup: string[] = [];
-        const sessionData: any[] = [];
+        const onlineServers: ServerActivityResult[] = [];
 
         for (const result of results) {
             if (result.status === 'fulfilled' && result.value) {
-                const serverData = result.value;
-                totalStreamCount += parseInt(serverData.data.stream_count || '0', 10);
-                totalPlays24h += serverData.plays_24h;
-                serverData.users.forEach((u: string) => globalUniqueUsers.add(u));
+                const { server, activity, summary } = result.value;
+                onlineServers.push({ server, activity });
+                totalStreamCount += activity.stream_count;
+                totalPlays24h += summary.plays_24h;
+                summary.users.forEach((u) => globalUniqueUsers.add(u));
 
-                if (serverData.data.sessions && Array.isArray(serverData.data.sessions)) {
-                    for (const session of serverData.data.sessions) {
-                        let sessionBandwidth = parseInt(session.bandwidth || '0', 10);
-                        if (session.stream_container_decision === 'transcode' || session.transcode_decision === 'transcode') {
-                            totalTranscodes++;
-                        }
-                        if (sessionBandwidth >= 10000000) sessionBandwidth = 0;
-                        totalBandwidth += sessionBandwidth;
-
-                        const ipToLookup = session.ip_address_public || session.ip_address;
-                        let lat: number | undefined = session.latitude ? parseFloat(session.latitude) : undefined;
-                        let lon: number | undefined = session.longitude ? parseFloat(session.longitude) : undefined;
-
-                        if ((!lat || !lon) && ipToLookup) {
-                            ipsToLookup.push(ipToLookup);
-                        }
-
-                        sessionData.push({ session, serverData, sessionBandwidth, ipToLookup, lat, lon });
-                    }
+                for (const stream of activity.streams) {
+                    if (stream.is_transcode) totalTranscodes++;
+                    totalBandwidth += stream.session.bandwidth || 0;
                 }
             } else {
                 offlineServers++;
             }
         }
 
-        // Batch geo lookup
-        const geoCache = await batchGeoLookup([...new Set(ipsToLookup)]);
-        const allSessions: ActiveSession[] = [];
-        const newGeoCache: Array<{ ip: string; lat: number; lon: number; city?: string; country?: string }> = [];
-
-        for (let idx = 0; idx < sessionData.length; idx++) {
-            const item = sessionData[idx];
-            let { lat, lon } = item;
-            const { session, serverData, sessionBandwidth, ipToLookup } = item;
-
-            if ((!lat || !lon) && ipToLookup && geoCache.has(ipToLookup)) {
-                const cached = geoCache.get(ipToLookup)!;
-                lat = cached.lat;
-                lon = cached.lon;
-            }
-
-            if ((!lat || !lon) && ipToLookup) {
-                const geo = lookupIp(ipToLookup);
-                if (geo) {
-                    lat = geo.lat;
-                    lon = geo.lon;
-                    newGeoCache.push({ ip: ipToLookup, lat, lon, city: geo.city, country: geo.country });
-                }
-            }
-
-            // session_key is unique per active stream; session_id is empty for direct play
-            // streams, so falling back to it alone caused colliding React keys (and dropped cards).
-            const uniqueKey = session.session_key || session.session_id || idx;
-            allSessions.push({
-                session_id: `${serverData.server_id}-${uniqueKey}`,
-                title: session.full_title || session.title,
-                user: session.user || session.username,
-                player: session.player,
-                status: session.state,
-                ip_address: ipToLookup,
-                latitude: lat,
-                longitude: lon,
-                bandwidth: sessionBandwidth,
-                quality_profile: session.quality_profile,
-                stream_container_decision: session.stream_container_decision,
-                server_name: serverData.server_name,
-                server_id: serverData.server_id,
-                thumb: session.thumb,
-                grandparent_thumb: session.grandparent_thumb,
-                art: session.art,
-                grandparent_title: session.grandparent_title,
-                parent_media_index: session.parent_media_index,
-                media_index: session.media_index,
-                year: session.year,
-                duration: parseInt(session.duration || '0', 10),
-                view_offset: parseInt(session.view_offset || '0', 10),
-                progress_percent: parseInt(session.progress_percent || '0', 10),
-                media_type: session.media_type
-            });
-        }
-
-        // Save new geo cache entries
-        if (newGeoCache.length > 0) {
-            saveGeoCache(newGeoCache);
-        }
+        const allSessions = await toActiveSessions(onlineServers);
 
         const response: NetworkStatus = {
             total_bandwidth: totalBandwidth,
@@ -236,18 +235,8 @@ router.get('/sessions', async (req, res) => {
         const results = await Promise.allSettled(
             servers.map(async (server) => {
                 try {
-                    const activityRes = await axios.get(`${server.tautulli_url}/api/v2`, {
-                        params: { apikey: server.api_key_secret, cmd: 'get_activity' },
-                        timeout: 5000
-                    });
-
-                    if (activityRes.data.response.result !== 'success') return null;
-
-                    return {
-                        server_name: server.name,
-                        server_id: server.id,
-                        data: activityRes.data.response.data
-                    };
+                    const activity = await fetchServerActivity(server);
+                    return activity ? { server, activity } : null;
                 } catch (error) {
                     console.error(`[Sessions] Failed to fetch ${server.name}:`, error);
                     return null;
@@ -255,99 +244,25 @@ router.get('/sessions', async (req, res) => {
             })
         );
 
-        // Process sessions
-        const ipsToLookup: string[] = [];
-        const sessionData: any[] = [];
         let totalBandwidth = 0;
         let totalStreamCount = 0;
         let offlineServers = 0;
+        const onlineServers: ServerActivityResult[] = [];
 
         for (const result of results) {
             if (result.status === 'fulfilled' && result.value) {
-                const serverData = result.value;
-                totalStreamCount += parseInt(serverData.data.stream_count || '0', 10);
-
-                if (serverData.data.sessions && Array.isArray(serverData.data.sessions)) {
-                    for (const session of serverData.data.sessions) {
-                        let sessionBandwidth = parseInt(session.bandwidth || '0', 10);
-                        if (sessionBandwidth >= 10000000) sessionBandwidth = 0;
-                        totalBandwidth += sessionBandwidth;
-
-                        const ipToLookup = session.ip_address_public || session.ip_address;
-                        let lat: number | undefined = session.latitude ? parseFloat(session.latitude) : undefined;
-                        let lon: number | undefined = session.longitude ? parseFloat(session.longitude) : undefined;
-
-                        if ((!lat || !lon) && ipToLookup) {
-                            ipsToLookup.push(ipToLookup);
-                        }
-
-                        sessionData.push({ session, serverData, sessionBandwidth, ipToLookup, lat, lon });
-                    }
+                const { activity } = result.value;
+                onlineServers.push(result.value);
+                totalStreamCount += activity.stream_count;
+                for (const stream of activity.streams) {
+                    totalBandwidth += stream.session.bandwidth || 0;
                 }
             } else {
                 offlineServers++;
             }
         }
 
-        // Batch geo lookup
-        const geoCache = await batchGeoLookup([...new Set(ipsToLookup)]);
-        const allSessions: ActiveSession[] = [];
-        const newGeoCache: Array<{ ip: string; lat: number; lon: number; city?: string; country?: string }> = [];
-
-        for (let idx = 0; idx < sessionData.length; idx++) {
-            const item = sessionData[idx];
-            let { lat, lon } = item;
-            const { session, serverData, sessionBandwidth, ipToLookup } = item;
-
-            if ((!lat || !lon) && ipToLookup && geoCache.has(ipToLookup)) {
-                const cached = geoCache.get(ipToLookup)!;
-                lat = cached.lat;
-                lon = cached.lon;
-            }
-
-            if ((!lat || !lon) && ipToLookup) {
-                const geo = lookupIp(ipToLookup);
-                if (geo) {
-                    lat = geo.lat;
-                    lon = geo.lon;
-                    newGeoCache.push({ ip: ipToLookup, lat, lon, city: geo.city, country: geo.country });
-                }
-            }
-
-            // session_key is unique per active stream; session_id is empty for direct play
-            // streams, so falling back to it alone caused colliding React keys (and dropped cards).
-            const uniqueKey = session.session_key || session.session_id || idx;
-            allSessions.push({
-                session_id: `${serverData.server_id}-${uniqueKey}`,
-                title: session.full_title || session.title,
-                user: session.user || session.username,
-                player: session.player,
-                status: session.state,
-                ip_address: ipToLookup,
-                latitude: lat,
-                longitude: lon,
-                bandwidth: sessionBandwidth,
-                quality_profile: session.quality_profile,
-                stream_container_decision: session.stream_container_decision,
-                server_name: serverData.server_name,
-                server_id: serverData.server_id,
-                thumb: session.thumb,
-                grandparent_thumb: session.grandparent_thumb,
-                art: session.art,
-                grandparent_title: session.grandparent_title,
-                parent_media_index: session.parent_media_index,
-                media_index: session.media_index,
-                year: session.year,
-                duration: parseInt(session.duration || '0', 10),
-                view_offset: parseInt(session.view_offset || '0', 10),
-                progress_percent: parseInt(session.progress_percent || '0', 10),
-                media_type: session.media_type
-            });
-        }
-
-        if (newGeoCache.length > 0) {
-            saveGeoCache(newGeoCache);
-        }
+        const allSessions = await toActiveSessions(onlineServers);
 
         res.json({
             active_sessions: allSessions,

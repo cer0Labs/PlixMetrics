@@ -43,6 +43,13 @@ db.exec(`
     );
 `);
 
+// Migration: servers.type ('tautulli' | 'jellyfin'). Existing rows are Tautulli servers.
+const serverColumns = db.prepare('PRAGMA table_info(servers)').all() as Array<{ name: string }>;
+if (!serverColumns.some(c => c.name === 'type')) {
+    db.exec(`ALTER TABLE servers ADD COLUMN type TEXT NOT NULL DEFAULT 'tautulli'`);
+    console.log('[DB] Migrated servers table: added type column');
+}
+
 console.log('[DB] SQLite database initialized at:', dbPath);
 
 export default db;

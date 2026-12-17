@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { usersApi } from '../api/client';
-import { useServers } from '../hooks/useServers';
+import { useTautulliServers } from '../hooks/useServers';
 import { UserTableItem } from '../types';
 import { UserDetailsModal } from './UserDetailsModal';
 import { EmptyServersState } from './EmptyServersState';
@@ -32,7 +32,7 @@ interface UsersPageProps {
 
 export const UsersPage: React.FC<UsersPageProps> = ({ onAddServer }) => {
     const { t } = useTranslation();
-    const { servers, loading: serversLoading } = useServers();
+    const { servers, loading: serversLoading, liveOnlyCount } = useTautulliServers();
     const [selectedServerId, setSelectedServerId] = useState<string>(''); // Empty initially
     const [selectedUser, setSelectedUser] = useState<{ username: string, serverId?: number | string } | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -195,7 +195,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ onAddServer }) => {
     };
 
     if (!serversLoading && servers.length === 0) {
-        return <EmptyServersState onAddServer={onAddServer || (() => { })} />;
+        return <EmptyServersState onAddServer={onAddServer || (() => { })} liveOnly={liveOnlyCount > 0} />;
     }
 
     return (

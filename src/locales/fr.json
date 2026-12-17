@@ -22,7 +22,9 @@
         "never": "Jamais",
         "unknownError": "Erreur inconnue",
         "noServers": "Aucun serveur ajouté",
-        "addServerToStart": "Ajoutez un serveur Tautulli pour commencer à voir vos statistiques."
+        "addServerToStart": "Ajoutez un serveur Tautulli pour commencer à voir vos statistiques.",
+        "noTautulliServers": "Aucun serveur Tautulli",
+        "statsRequireTautulli": "Cette section utilise l'historique de lecture de Tautulli. Les serveurs Jellyfin n'affichent que leurs sessions actives sur le tableau de bord."
     },
     "dashboard": {
         "activeStreams": "Flux Actifs",
@@ -136,7 +138,7 @@
     },
     "serverModal": {
         "editServer": "Modifier le Serveur",
-        "addServer": "Ajouter un Serveur Tautulli",
+        "addServer": "Ajouter un Serveur",
         "serverName": "Nom du Serveur",
         "serverNamePlaceholder": "Mon Serveur Plex",
         "tautulliUrl": "URL Tautulli",
@@ -152,7 +154,14 @@
         "serverAdded": "Serveur \"{{name}}\" ajouté avec succès",
         "failedToSave": "Échec de l'enregistrement du serveur. Vérifiez les détails.",
         "manageServers": "Gérer les Serveurs",
-        "addNewServer": "Ajouter un Nouveau Serveur"
+        "addNewServer": "Ajouter un Nouveau Serveur",
+        "serverType": "Type de Serveur",
+        "typeTautulli": "Plex (Tautulli)",
+        "typeJellyfin": "Jellyfin",
+        "jellyfinUrl": "URL Jellyfin",
+        "jellyfinUrlPlaceholder": "http://votre-serveur-ip:8096",
+        "jellyfinApiKeyHint": "Créez-en une dans Jellyfin via Tableau de bord → Clés API.",
+        "jellyfinLiveOnly": "Les serveurs Jellyfin n'affichent que les sessions actives. Les statistiques, analytiques et utilisateurs nécessitent Tautulli."
     },
     "serverList": {
         "loadingServers": "Chargement des serveurs...",
@@ -164,7 +173,8 @@
     "session": {
         "hoursMinutesLeft": "{{h}}h {{m}}m restantes",
         "minutesLeft": "{{m}}m restantes",
-        "viewUserProfile": "Voir le Profil Utilisateur"
+        "viewUserProfile": "Voir le Profil Utilisateur",
+        "live": "En direct"
     },
     "statCard": {
         "shareOnTelegram": "Partager sur Telegram"

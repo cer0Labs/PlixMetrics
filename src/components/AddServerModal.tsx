@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { serversApi } from '../api/client';
-import { PlexServer } from '../types';
+import { PlexServer, ServerType } from '../types';
 import { useToast } from '../context/ToastContext';
+
+const SERVER_TYPE_OPTIONS: Array<{ value: ServerType; labelKey: string }> = [
+    { value: 'tautulli', labelKey: 'serverModal.typeTautulli' },
+    { value: 'jellyfin', labelKey: 'serverModal.typeJellyfin' }
+];
 
 interface AddServerModalProps {
     onClose: () => void;
@@ -13,14 +18,17 @@ interface AddServerModalProps {
 export const AddServerModal: React.FC<AddServerModalProps> = ({ onClose, onSuccess, serverToEdit }) => {
     const { addToast } = useToast();
     const { t } = useTranslation();
+    const [type, setType] = useState<ServerType>('tautulli');
     const [name, setName] = useState('');
     const [url, setUrl] = useState('');
     const [apiKey, setApiKey] = useState('');
     const [loading, setLoading] = useState(false);
     // const [error, setError] = useState<string | null>(null); // Replaced by Toast
+    const isJellyfin = type === 'jellyfin';
 
     useEffect(() => {
         if (serverToEdit) {
+            setType(serverToEdit.type ?? 'tautulli');
             setName(serverToEdit.name);
             setUrl(serverToEdit.tautulli_url);
             setApiKey(serverToEdit.api_key_secret || '');
@@ -34,10 +42,10 @@ export const AddServerModal: React.FC<AddServerModalProps> = ({ onClose, onSucce
 
         try {
             if (serverToEdit) {
-                await serversApi.update(serverToEdit.id, { name, tautulli_url: url, api_key: apiKey });
+                await serversApi.update(serverToEdit.id, { name, type, tautulli_url: url, api_key: apiKey });
                 addToast(t('serverModal.serverUpdated', { name }), 'success');
             } else {
-                await serversApi.add({ name, tautulli_url: url, api_key: apiKey });
+                await serversApi.add({ name, type, tautulli_url: url, api_key: apiKey });
                 addToast(t('serverModal.serverAdded', { name }), 'success');
             }
             onSuccess();
@@ -61,6 +69,31 @@ export const AddServerModal: React.FC<AddServerModalProps> = ({ onClose, onSucce
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
+                        <label className="block text-sm font-medium text-slate-400 mb-1">{t('serverModal.serverType')}</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {SERVER_TYPE_OPTIONS.map(option => {
+                                const selected = type === option.value;
+                                return (
+                                    <button
+                                        key={option.value}
+                                        type="button"
+                                        onClick={() => setType(option.value)}
+                                        // The type identifies the server; to switch it, remove the server and add it again.
+                                        disabled={!!serverToEdit}
+                                        aria-pressed={selected}
+                                        className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors disabled:cursor-not-allowed ${selected
+                                            ? 'bg-cyan-500/10 border-cyan-500 text-cyan-300'
+                                            : 'bg-slate-900/50 border-slate-700 text-slate-400 enabled:hover:text-slate-200 enabled:hover:border-slate-600 disabled:opacity-40'
+                                            }`}
+                                    >
+                                        {t(option.labelKey)}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {isJellyfin && <p className="text-xs text-amber-400/80 mt-1">{t('serverModal.jellyfinLiveOnly')}</p>}
+                    </div>
+                    <div>
                         <label className="block text-sm font-medium text-slate-400 mb-1">{t('serverModal.serverName')}</label>
                         <input
                             type="text"
@@ -72,14 +105,14 @@ export const AddServerModal: React.FC<AddServerModalProps> = ({ onClose, onSucce
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-400 mb-1">{t('serverModal.tautulliUrl')}</label>
+                        <label className="block text-sm font-medium text-slate-400 mb-1">{isJellyfin ? t('serverModal.jellyfinUrl') : t('serverModal.tautulliUrl')}</label>
                         <input
                             type="url"
                             required
                             value={url}
                             onChange={(e) => setUrl(e.target.value)}
                             className="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-                            placeholder={t('serverModal.tautulliUrlPlaceholder')}
+                            placeholder={isJellyfin ? t('serverModal.jellyfinUrlPlaceholder') : t('serverModal.tautulliUrlPlaceholder')}
                         />
                         <p className="text-xs text-slate-500 mt-1">{t('serverModal.mustBeReachable')}</p>
                     </div>
@@ -93,6 +126,7 @@ export const AddServerModal: React.FC<AddServerModalProps> = ({ onClose, onSucce
                             className="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 font-mono"
                             placeholder={t('serverModal.apiKeyPlaceholder')}
                         />
+                        {isJellyfin && <p className="text-xs text-slate-500 mt-1">{t('serverModal.jellyfinApiKeyHint')}</p>}
                     </div>
 
                     <div className="flex justify-end gap-3 mt-6">

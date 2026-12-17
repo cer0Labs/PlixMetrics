@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HourlyActivityChart } from './HourlyActivityChart';
-import { useServers } from '../hooks/useServers';
+import { useTautulliServers } from '../hooks/useServers';
 import { useAnalytics } from '../hooks/useAnalytics';
 
 import { DevicePreferenceChart } from './DevicePreferenceChart';
@@ -42,7 +42,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onAddServer }) => 
     }, [filters]);
 
     // Fetch servers for the dropdown
-    const { servers, loading: serversLoading } = useServers();
+    const { servers, loading: serversLoading, liveOnlyCount } = useTautulliServers();
 
     // Fetch Analytics Data (only if we have servers)
     const { data: analyticsData, isLoading, error } = useAnalytics(filters.days, filters.server_id, servers.length > 0);
@@ -230,7 +230,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onAddServer }) => 
     };
 
     if (!serversLoading && servers.length === 0) {
-        return <EmptyServersState onAddServer={onAddServer || (() => { })} />;
+        return <EmptyServersState onAddServer={onAddServer || (() => { })} liveOnly={liveOnlyCount > 0} />;
     }
 
     return (

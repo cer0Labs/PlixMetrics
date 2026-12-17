@@ -22,7 +22,9 @@
         "never": "从未",
         "unknownError": "未知错误",
         "noServers": "未添加服务器",
-        "addServerToStart": "添加 Tautulli 服务器以开始查看您的统计数据。"
+        "addServerToStart": "添加 Tautulli 服务器以开始查看您的统计数据。",
+        "noTautulliServers": "没有 Tautulli 服务器",
+        "statsRequireTautulli": "此部分使用 Tautulli 的播放历史。Jellyfin 服务器仅在仪表盘上显示其活跃会话。"
     },
     "dashboard": {
         "activeStreams": "活跃流",
@@ -136,7 +138,7 @@
     },
     "serverModal": {
         "editServer": "编辑服务器",
-        "addServer": "添加 Tautulli 服务器",
+        "addServer": "添加服务器",
         "serverName": "服务器名称",
         "serverNamePlaceholder": "我的 Plex 服务器",
         "tautulliUrl": "Tautulli URL",
@@ -152,7 +154,14 @@
         "serverAdded": "服务器 \"{{name}}\" 已成功添加",
         "failedToSave": "保存服务器失败。请检查详细信息。",
         "manageServers": "管理服务器",
-        "addNewServer": "添加新服务器"
+        "addNewServer": "添加新服务器",
+        "serverType": "服务器类型",
+        "typeTautulli": "Plex (Tautulli)",
+        "typeJellyfin": "Jellyfin",
+        "jellyfinUrl": "Jellyfin URL",
+        "jellyfinUrlPlaceholder": "http://your-server-ip:8096",
+        "jellyfinApiKeyHint": "在 Jellyfin 的 控制台 → API 密钥 中创建。",
+        "jellyfinLiveOnly": "Jellyfin 服务器仅显示活跃会话。观看统计、分析和用户功能需要 Tautulli。"
     },
     "serverList": {
         "loadingServers": "正在加载服务器...",
@@ -164,7 +173,8 @@
     "session": {
         "hoursMinutesLeft": "剩余 {{h}}小时 {{m}}分钟",
         "minutesLeft": "剩余 {{m}}分钟",
-        "viewUserProfile": "查看用户资料"
+        "viewUserProfile": "查看用户资料",
+        "live": "直播"
     },
     "statCard": {
         "shareOnTelegram": "分享到 Telegram"

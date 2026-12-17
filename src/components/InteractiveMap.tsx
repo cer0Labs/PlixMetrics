@@ -118,6 +118,9 @@ const getTileUrl = (apiKey: string) => apiKey
 const InteractiveMap: React.FC<InteractiveMapProps> = ({ sessions, enableClustering = true, onUserClick, hideControls = false }) => {
     const { apiKey, isReady: isApiKeyReady } = useMapApiKey();
 
+    // User details come from Tautulli's history, which Jellyfin servers don't have.
+    const canClickUser = (session: ActiveSession) => !!onUserClick && session.server_type !== 'jellyfin';
+
     const validSessions = useMemo(() => {
         return sessions.filter(s =>
             s.latitude !== undefined &&
@@ -181,10 +184,10 @@ const InteractiveMap: React.FC<InteractiveMapProps> = ({ sessions, enableCluster
                             >
                                 <div className="bg-slate-800 text-slate-200 p-2 rounded-lg border border-slate-700 shadow-xl w-max max-w-[200px]">
                                     <div
-                                        className={`font-bold text-cyan-400 text-sm mb-1 truncate ${onUserClick ? 'cursor-pointer hover:text-cyan-300 hover:underline' : ''}`}
+                                        className={`font-bold text-cyan-400 text-sm mb-1 truncate ${canClickUser(session) ? 'cursor-pointer hover:text-cyan-300 hover:underline' : ''}`}
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            if (onUserClick) onUserClick(session.user, session.server_id);
+                                            if (canClickUser(session)) onUserClick?.(session.user, session.server_id);
                                         }}
                                     >
                                         {session.user}
@@ -210,10 +213,10 @@ const InteractiveMap: React.FC<InteractiveMapProps> = ({ sessions, enableCluster
                         >
                             <div className="bg-slate-800 text-slate-200 p-2 rounded-lg border border-slate-700 shadow-xl w-max max-w-[200px]">
                                 <div
-                                    className={`font-bold text-cyan-400 text-sm mb-1 truncate ${onUserClick ? 'cursor-pointer hover:text-cyan-300 hover:underline' : ''}`}
+                                    className={`font-bold text-cyan-400 text-sm mb-1 truncate ${canClickUser(session) ? 'cursor-pointer hover:text-cyan-300 hover:underline' : ''}`}
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        if (onUserClick) onUserClick(session.user, session.server_id);
+                                        if (canClickUser(session)) onUserClick?.(session.user, session.server_id);
                                     }}
                                 >
                                     {session.user}

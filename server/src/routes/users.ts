@@ -15,7 +15,7 @@ const router = Router();
 router.get('/', async (req, res) => {
     try {
         const server_id = req.query.server_id as string;
-        let servers = getAllServersWithKeys();
+        let servers = getAllServersWithKeys('tautulli');
 
         if (servers.length === 0) {
             return res.json([]);

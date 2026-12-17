@@ -163,18 +163,20 @@ function AppDashboard() {
 
     // No authentication needed - single user mode
     const { data, loading, error, refetch } = usePlexNetwork();
+    const liveStreamCount = data?.active_sessions?.filter(session => session.is_live).length ?? 0;
 
     // Widget Renderers
     const renderWidget = (id: string, controls: React.ReactNode) => {
         const getServerStats = () => {
             if (!data?.active_sessions) return [];
 
-            const statsMap = new Map<string, { name: string, streams: number, bandwidth: number }>();
+            const statsMap = new Map<string, { name: string, streams: number, liveStreams: number, bandwidth: number }>();
 
             data.active_sessions.forEach(session => {
                 const serverName = session.server_name || 'Unknown';
-                const existing = statsMap.get(serverName) || { name: serverName, streams: 0, bandwidth: 0 };
+                const existing = statsMap.get(serverName) || { name: serverName, streams: 0, liveStreams: 0, bandwidth: 0 };
                 existing.streams += 1;
+                if (session.is_live) existing.liveStreams += 1;
                 existing.bandwidth += (session.bandwidth || 0);
                 statsMap.set(serverName, existing);
             });
@@ -204,6 +206,16 @@ function AppDashboard() {
                                         <div className="text-2xl sm:text-3xl font-black text-cyan-400 leading-none">
                                             {data?.total_stream_count || 0}
                                         </div>
+                                        {liveStreamCount > 0 && (
+                                            <div
+                                                title={`${liveStreamCount} ${t('session.live')}`}
+                                                className="flex items-center gap-1.5 px-1.5 py-1 rounded-md bg-red-500/10 border border-red-500/20 whitespace-nowrap"
+                                            >
+                                                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                                                <span className="text-sm font-black text-red-400 leading-none">{liveStreamCount}</span>
+                                                <span className="hidden sm:inline text-[9px] text-red-300/70 font-bold uppercase tracking-tighter leading-none">{t('session.live')}</span>
+                                            </div>
+                                        )}
                                         <div className={`p-1 rounded bg-slate-700/30 border border-slate-700/50 group-hover:bg-slate-700/60 transition-all ${isMetricsExpanded ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400' : 'text-slate-500'}`}>
                                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
@@ -250,6 +262,16 @@ function AppDashboard() {
                                                         <span className="text-sm font-black text-cyan-400 leading-none">{server.streams}</span>
                                                         <span className="text-[9px] text-slate-500 font-bold uppercase tracking-tighter">{t('stats.streams')}</span>
                                                     </div>
+                                                    {server.liveStreams > 0 && (
+                                                        <>
+                                                            <div className="w-px h-2.5 bg-white/5"></div>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                                                                <span className="text-sm font-black text-red-400 leading-none">{server.liveStreams}</span>
+                                                                <span className="text-[9px] text-slate-500 font-bold uppercase tracking-tighter">{t('session.live')}</span>
+                                                            </div>
+                                                        </>
+                                                    )}
                                                     <div className="w-px h-2.5 bg-white/5"></div>
                                                     <div className="flex items-center gap-1.5">
                                                         <span className="text-sm font-black text-indigo-400 leading-none">{(server.bandwidth / 1000).toFixed(1)}</span>
@@ -640,7 +662,19 @@ function AppDashboard() {
                         <div className="flex gap-8">
                             <div className="flex flex-col items-start pointer-events-auto">
                                 <span className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1 drop-shadow-md">{t('dashboard.activeStreams')}</span>
-                                <span className="text-5xl font-black text-cyan-400 leading-none drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]">{data?.total_stream_count || 0}</span>
+                                <div className="flex items-center gap-3">
+                                    <span className="text-5xl font-black text-cyan-400 leading-none drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]">{data?.total_stream_count || 0}</span>
+                                    {liveStreamCount > 0 && (
+                                        <div
+                                            title={`${liveStreamCount} ${t('session.live')}`}
+                                            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 backdrop-blur-sm whitespace-nowrap"
+                                        >
+                                            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                                            <span className="text-2xl font-black text-red-400 leading-none drop-shadow-[0_0_10px_rgba(248,113,113,0.5)]">{liveStreamCount}</span>
+                                            <span className="hidden sm:inline text-[10px] text-red-300/80 font-bold uppercase tracking-widest leading-none">{t('session.live')}</span>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                             <div className="flex flex-col items-start pointer-events-auto">
                                 <span className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1 drop-shadow-md">{t('dashboard.bandwidth')}</span>

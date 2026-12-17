@@ -22,7 +22,9 @@
         "never": "Never",
         "unknownError": "Unknown error",
         "noServers": "No servers added",
-        "addServerToStart": "Add a Tautulli server to start viewing your statistics."
+        "addServerToStart": "Add a Tautulli server to start viewing your statistics.",
+        "noTautulliServers": "No Tautulli servers",
+        "statsRequireTautulli": "This section uses Tautulli's play history. Jellyfin servers only show their active sessions on the dashboard."
     },
     "dashboard": {
         "activeStreams": "Active Streams",
@@ -137,7 +139,7 @@
     },
     "serverModal": {
         "editServer": "Edit Server",
-        "addServer": "Add Tautulli Server",
+        "addServer": "Add Server",
         "serverName": "Server Name",
         "serverNamePlaceholder": "My Plex Server",
         "tautulliUrl": "Tautulli URL",
@@ -153,7 +155,14 @@
         "serverAdded": "Server \"{{name}}\" added successfully",
         "failedToSave": "Failed to save server. Check details.",
         "manageServers": "Manage Servers",
-        "addNewServer": "Add New Server"
+        "addNewServer": "Add New Server",
+        "serverType": "Server Type",
+        "typeTautulli": "Plex (Tautulli)",
+        "typeJellyfin": "Jellyfin",
+        "jellyfinUrl": "Jellyfin URL",
+        "jellyfinUrlPlaceholder": "http://your-server-ip:8096",
+        "jellyfinApiKeyHint": "Create one in Jellyfin under Dashboard → API Keys.",
+        "jellyfinLiveOnly": "Jellyfin servers only show active sessions. Watch statistics, analytics and users need Tautulli."
     },
     "serverList": {
         "loadingServers": "Loading servers...",
@@ -165,7 +174,8 @@
     "session": {
         "hoursMinutesLeft": "{{h}}h {{m}}m left",
         "minutesLeft": "{{m}}m left",
-        "viewUserProfile": "View User Profile"
+        "viewUserProfile": "View User Profile",
+        "live": "Live"
     },
     "statCard": {
         "shareOnTelegram": "Share on Telegram"

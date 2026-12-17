@@ -30,7 +30,7 @@ router.get('/', async (req, res) => {
         const stat_type = (req.query.stat_type as string) || 'plays';
         const server_id = req.query.server_id as string;
 
-        let servers = getAllServersWithKeys();
+        let servers = getAllServersWithKeys('tautulli');
 
         if (servers.length === 0) {
             return res.status(404).json({ error: 'No servers configured' });
@@ -344,7 +344,7 @@ router.get('/user/:username', async (req, res) => {
         const { username } = req.params;
         const days = req.query.days ? parseInt(req.query.days as string) : 30;
         const decodeUser = decodeURIComponent(username);
-        let servers = getAllServersWithKeys();
+        let servers = getAllServersWithKeys('tautulli');
         const serverIdFilter = req.query.server_id as string;
 
         if (serverIdFilter && serverIdFilter !== 'all' && serverIdFilter !== 'undefined') {

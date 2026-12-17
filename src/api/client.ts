@@ -1,4 +1,7 @@
 import axios from 'axios';
+import type { ServerType } from '../types';
+
+type ServerPayload = { name: string; type: ServerType; tautulli_url: string; api_key: string };
 
 // API base URL - empty string means same origin (works for both dev and prod)
 const API_BASE = '';
@@ -13,9 +16,9 @@ export const api = axios.create({
 // Server API
 export const serversApi = {
     list: () => api.get('/api/servers'),
-    add: (data: { name: string; tautulli_url: string; api_key: string }) =>
+    add: (data: ServerPayload) =>
         api.post('/api/servers', data),
-    update: (id: number, data: { name: string; tautulli_url: string; api_key: string }) =>
+    update: (id: number, data: ServerPayload) =>
         api.put(`/api/servers/${id}`, data),
     delete: (id: number) => api.delete(`/api/servers/${id}`),
     checkStatus: (id: number) => api.get(`/api/servers/${id}/status`)
