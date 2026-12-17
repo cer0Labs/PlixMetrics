@@ -164,6 +164,8 @@ function AppDashboard() {
     // No authentication needed - single user mode
     const { data, loading, error, refetch } = usePlexNetwork();
     const liveStreamCount = data?.active_sessions?.filter(session => session.is_live).length ?? 0;
+    // Live TV has its own counter, so it is not counted as an active stream.
+    const activeStreamCount = Math.max(0, (data?.total_stream_count || 0) - liveStreamCount);
 
     // Widget Renderers
     const renderWidget = (id: string, controls: React.ReactNode) => {
@@ -175,13 +177,13 @@ function AppDashboard() {
             data.active_sessions.forEach(session => {
                 const serverName = session.server_name || 'Unknown';
                 const existing = statsMap.get(serverName) || { name: serverName, streams: 0, liveStreams: 0, bandwidth: 0 };
-                existing.streams += 1;
                 if (session.is_live) existing.liveStreams += 1;
+                else existing.streams += 1;
                 existing.bandwidth += (session.bandwidth || 0);
                 statsMap.set(serverName, existing);
             });
 
-            return Array.from(statsMap.values()).sort((a, b) => b.streams - a.streams);
+            return Array.from(statsMap.values()).sort((a, b) => (b.streams + b.liveStreams) - (a.streams + a.liveStreams));
         };
 
         switch (id) {
@@ -204,7 +206,7 @@ function AppDashboard() {
                                     </div>
                                     <div className="flex items-center gap-3">
                                         <div className="text-2xl sm:text-3xl font-black text-cyan-400 leading-none">
-                                            {data?.total_stream_count || 0}
+                                            {activeStreamCount}
                                         </div>
                                         {liveStreamCount > 0 && (
                                             <div
@@ -663,7 +665,7 @@ function AppDashboard() {
                             <div className="flex flex-col items-start pointer-events-auto">
                                 <span className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1 drop-shadow-md">{t('dashboard.activeStreams')}</span>
                                 <div className="flex items-center gap-3">
-                                    <span className="text-5xl font-black text-cyan-400 leading-none drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]">{data?.total_stream_count || 0}</span>
+                                    <span className="text-5xl font-black text-cyan-400 leading-none drop-shadow-[0_0_10px_rgba(34,211,238,0.5)]">{activeStreamCount}</span>
                                     {liveStreamCount > 0 && (
                                         <div
                                             title={`${liveStreamCount} ${t('session.live')}`}
