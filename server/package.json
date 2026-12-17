@@ -1,6 +1,6 @@
 {
     "name": "plixmetrics-server",
-    "version": "1.4.10",
+    "version": "1.4.11",
     "description": "PlixMetrics self-hosted backend",
     "main": "dist/index.js",
     "type": "module",
