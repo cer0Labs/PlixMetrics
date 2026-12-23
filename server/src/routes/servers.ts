@@ -20,6 +20,14 @@ function cleanServerUrl(url: string): string {
     return cleanUrl;
 }
 
+function isSameOrigin(urlA: string, urlB: string): boolean {
+    try {
+        return new URL(urlA).origin === new URL(urlB).origin;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Resolves to true if the server accepts the API key, false if it answers but rejects it.
  * Throws if the server cannot be reached.
@@ -42,12 +50,14 @@ type ServerInput =
 
 /**
  * Validates a server from a request body and checks that it can be reached.
+ * When editing, pass the stored server: a blank api_key keeps its saved key.
  */
-async function verifyServerInput(body: any): Promise<ServerInput> {
-    const { name, tautulli_url, api_key } = body;
+async function verifyServerInput(body: any, stored?: PlexServer): Promise<ServerInput> {
+    const { name, tautulli_url } = body;
     const type: ServerType = body.type ?? 'tautulli';
+    const apiKey: string | undefined = body.api_key || stored?.api_key_secret;
 
-    if (!name || !tautulli_url || !api_key) {
+    if (!name || !tautulli_url || !apiKey) {
         return { ok: false, error: 'Missing required fields: name, tautulli_url, api_key' };
     }
     if (!SERVER_TYPES.includes(type)) {
@@ -57,8 +67,14 @@ async function verifyServerInput(body: any): Promise<ServerInput> {
     const url = cleanServerUrl(tautulli_url);
     const label = SERVER_LABELS[type];
 
+    // The saved key only goes to the server it was saved for. Otherwise pointing the URL
+    // at another host would hand over the key that GET /api/servers no longer returns.
+    if (!body.api_key && stored && !isSameOrigin(url, stored.tautulli_url)) {
+        return { ok: false, error: 'Enter the API key again: the server address has changed' };
+    }
+
     try {
-        if (!(await testConnection(type, url, api_key))) {
+        if (!(await testConnection(type, url, apiKey))) {
             return { ok: false, error: `Invalid API Key or ${label} unreachable` };
         }
     } catch (error) {
@@ -66,15 +82,15 @@ async function verifyServerInput(body: any): Promise<ServerInput> {
         return { ok: false, error: `Could not connect to ${label} instance` };
     }
 
-    return { ok: true, name, type, url, apiKey: api_key };
+    return { ok: true, name, type, url, apiKey };
 }
 
 /**
- * GET /api/servers - List all servers
+ * GET /api/servers - List all servers, without their API keys
  */
 router.get('/', (req, res) => {
     try {
-        const stmt = db.prepare('SELECT id, name, type, tautulli_url, api_key_secret, created_at FROM servers ORDER BY created_at DESC');
+        const stmt = db.prepare('SELECT id, name, type, tautulli_url, created_at FROM servers ORDER BY created_at DESC');
         const servers = stmt.all();
         res.json(servers);
     } catch (error) {
@@ -110,12 +126,17 @@ router.post('/', async (req, res) => {
 });
 
 /**
- * PUT /api/servers/:id - Update a server
+ * PUT /api/servers/:id - Update a server. A blank api_key keeps the saved one.
  */
 router.put('/:id', async (req, res) => {
     const { id } = req.params;
 
-    const input = await verifyServerInput(req.body);
+    const stored = db.prepare('SELECT * FROM servers WHERE id = ?').get(id) as PlexServer | undefined;
+    if (!stored) {
+        return res.status(404).json({ error: 'Server not found' });
+    }
+
+    const input = await verifyServerInput(req.body, stored);
     if (!input.ok) {
         return res.status(400).json({ error: input.error });
     }

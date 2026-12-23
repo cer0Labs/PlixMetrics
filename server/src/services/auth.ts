@@ -1,17 +1,45 @@
 
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db } from '../db/index.js';
 
-// Secret key for JWT - in production should be in env var
-// Generating a random one on startup would invalidate tokens on restart, which is fine for now
-// or use a fixed fallback one.
-const JWT_SECRET = process.env.JWT_SECRET || 'plixmetrics-secret-key-change-me';
+// Values published in this repository: anyone could sign their own admin token with them.
+const INSECURE_JWT_SECRETS = [
+    'plixmetrics-secret-key-change-me',
+    'change_this_to_a_secure_random_string'
+];
+
+// system_config key holding the generated JWT secret
+const JWT_SECRET_CONFIG = 'jwt_secret';
 
 interface SystemConfig {
     key: string;
     value: string;
 }
+
+/**
+ * The secret that signs the session tokens: JWT_SECRET if set to a private value, otherwise
+ * a random one generated on first start and kept in the database so sessions survive restarts.
+ */
+function resolveJwtSecret(): string {
+    const envSecret = process.env.JWT_SECRET ?? '';
+    const isInsecure = INSECURE_JWT_SECRETS.includes(envSecret.trim());
+
+    if (envSecret.trim() && !isInsecure) {
+        return envSecret;
+    }
+    if (isInsecure) {
+        console.warn('[Auth] Ignoring JWT_SECRET: it is a publicly known example value. Using the generated secret instead.');
+    }
+
+    db.prepare('INSERT OR IGNORE INTO system_config (key, value) VALUES (?, ?)')
+        .run(JWT_SECRET_CONFIG, crypto.randomBytes(32).toString('hex'));
+    const row = db.prepare('SELECT value FROM system_config WHERE key = ?').get(JWT_SECRET_CONFIG) as SystemConfig;
+    return row.value;
+}
+
+const JWT_SECRET = resolveJwtSecret();
 
 export class AuthService {
     // Check if the system has been set up (admin user exists)

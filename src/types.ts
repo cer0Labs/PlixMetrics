@@ -6,7 +6,6 @@ export interface PlexServer {
     type?: ServerType;
     /** Base URL: Tautulli for 'tautulli' servers, Jellyfin itself for 'jellyfin' ones. */
     tautulli_url: string;
-    api_key_secret?: string;
     created_at?: any;
 }
 

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type { ServerType } from '../types';
 
+/** When updating, a blank api_key keeps the saved one. */
 type ServerPayload = { name: string; type: ServerType; tautulli_url: string; api_key: string };
 
 // API base URL - empty string means same origin (works for both dev and prod)

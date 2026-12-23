@@ -213,10 +213,13 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
         proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; # Required: see below
         proxy_cache_bypass $http_upgrade;
     }
 }
 ```
+
+> ⚠️ **Keep the `X-Forwarded-For` line.** Requests from `localhost` don't need to log in, and this header is how PlixMetrics tells proxied visitors apart. If the proxy runs on the same machine and doesn't send it, anyone can get in without a password.
 
 ### 🔌 Port Configuration
 
@@ -244,8 +247,12 @@ $env:PORT=8282; npm start
 |----------|---------|-------------|
 | `PORT` | `8282` | Server port |
 | `DATA_DIR` | `./data` | Directory for SQLite database |
-| `JWT_SECRET` | (random) | Secret key for authentication tokens |
+| `JWT_SECRET` | (random) | Secret key that signs login sessions. If unset, a random one is generated on first start and saved in the database |
 | `NODE_ENV` | `production` | Environment mode |
+
+These are read from the process environment: the `environment:` section of `docker-compose.yml`, your shell or your service manager. A `.env` file is not loaded automatically.
+
+**About `JWT_SECRET`:** you don't need to set it. The generated secret is kept in the SQLite database (`DATA_DIR`), so sessions survive restarts. If you prefer your own, use a long random value, for example the output of `openssl rand -hex 32`. The example values published in this repository are ignored, with a warning in the log. Changing the secret signs everyone out.
 
 ## Architecture
 
@@ -274,8 +281,9 @@ PlixMetrics/
 |----------|--------|-------------|
 | `/api/auth/login` | POST | Login and get token |
 | `/api/auth/setup` | POST | Initial admin setup |
-| `/api/servers` | GET | List all servers |
+| `/api/servers` | GET | List all servers (API keys are not returned) |
 | `/api/servers` | POST | Add a server |
+| `/api/servers/:id` | PUT | Update a server (a blank `api_key` keeps the saved one) |
 | `/api/network` | GET | Get network status |
 | `/api/stats` | GET | Get watch statistics |
 | `/api/system/version` | GET | Check for updates |

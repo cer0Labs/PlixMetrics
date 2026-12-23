@@ -31,7 +31,7 @@ export const AddServerModal: React.FC<AddServerModalProps> = ({ onClose, onSucce
             setType(serverToEdit.type ?? 'tautulli');
             setName(serverToEdit.name);
             setUrl(serverToEdit.tautulli_url);
-            setApiKey(serverToEdit.api_key_secret || '');
+            setApiKey(''); // The API never returns the saved key
         }
     }, [serverToEdit]);
 
@@ -120,12 +120,13 @@ export const AddServerModal: React.FC<AddServerModalProps> = ({ onClose, onSucce
                         <label className="block text-sm font-medium text-slate-400 mb-1">{t('serverModal.apiKey')}</label>
                         <input
                             type="text"
-                            required
+                            required={!serverToEdit}
                             value={apiKey}
                             onChange={(e) => setApiKey(e.target.value)}
                             className="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 font-mono"
-                            placeholder={t('serverModal.apiKeyPlaceholder')}
+                            placeholder={serverToEdit ? '••••••••' : t('serverModal.apiKeyPlaceholder')}
                         />
+                        {serverToEdit && <p className="text-xs text-slate-500 mt-1">{t('serverModal.apiKeyKeepHint')}</p>}
                         {isJellyfin && <p className="text-xs text-slate-500 mt-1">{t('serverModal.jellyfinApiKeyHint')}</p>}
                     </div>
 

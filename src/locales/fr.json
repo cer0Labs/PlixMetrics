@@ -160,6 +160,7 @@
         "typeJellyfin": "Jellyfin",
         "jellyfinUrl": "URL Jellyfin",
         "jellyfinUrlPlaceholder": "http://votre-serveur-ip:8096",
+        "apiKeyKeepHint": "Laissez vide pour conserver la clé enregistrée. Si vous changez l'adresse du serveur, saisissez-la à nouveau.",
         "jellyfinApiKeyHint": "Créez-en une dans Jellyfin via Tableau de bord → Clés API.",
         "jellyfinLiveOnly": "Les serveurs Jellyfin n'affichent que les sessions actives. Les statistiques, analytiques et utilisateurs nécessitent Tautulli."
     },

@@ -160,6 +160,7 @@
         "typeJellyfin": "Jellyfin",
         "jellyfinUrl": "Jellyfin URL",
         "jellyfinUrlPlaceholder": "http://your-server-ip:8096",
+        "apiKeyKeepHint": "留空可保留已保存的密钥。如果更改服务器地址，请重新输入密钥。",
         "jellyfinApiKeyHint": "在 Jellyfin 的 控制台 → API 密钥 中创建。",
         "jellyfinLiveOnly": "Jellyfin 服务器仅显示活跃会话。观看统计、分析和用户功能需要 Tautulli。"
     },
