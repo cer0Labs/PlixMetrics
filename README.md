@@ -52,7 +52,7 @@ Run the container directly from the GitHub Container Registry. No need to clone 
 version: '3.8'
 services:
   plixmetrics:
-    image: ghcr.io/plix-labs/plixmetrics:latest
+    image: ghcr.io/cer0labs/plixmetrics:latest
     container_name: plixmetrics
     restart: unless-stopped
     ports:
@@ -85,7 +85,7 @@ docker-compose pull && docker-compose up -d
 
 ### 📦 Method 2: Windows Installer (Easiest for Windows)
 
-Download the latest standalone executable (`.exe`) from the [Releases page](https://github.com/plix-labs/PlixMetrics/releases).
+Download the latest standalone executable (`.exe`) from the [Releases page](https://github.com/cer0Labs/PlixMetrics/releases).
 
 **Installation:**
 1.  Download `PlixMetrics-Setup-vX.X.X.exe`.
@@ -107,7 +107,7 @@ If you prefer running directly on the metal or in an LXC container.
 
 **1. Clone the repository:**
 ```bash
-git clone https://github.com/plix-labs/PlixMetrics.git
+git clone https://github.com/cer0Labs/PlixMetrics.git
 cd PlixMetrics
 ```
 

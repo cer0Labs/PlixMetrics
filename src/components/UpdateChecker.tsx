@@ -39,7 +39,7 @@ export const UpdateChecker = () => {
 
     const handleUpdate = async () => {
         if (info?.isWindows) {
-            const url = info.downloadUrl || `https://github.com/plix-labs/PlixMetrics/releases/tag/v${info.latest}`;
+            const url = info.downloadUrl || `https://github.com/cer0Labs/PlixMetrics/releases/tag/v${info.latest}`;
             window.open(url, '_blank');
             setMessage(t('update.openingDownload'));
             return;

@@ -41,7 +41,7 @@ export class SystemService {
     static async getLatestVersion(): Promise<string> {
         try {
             // Check GitHub API for latest release of the repo
-            const repo = 'plix-labs/PlixMetrics';
+            const repo = 'cer0Labs/PlixMetrics';
             const url = `https://api.github.com/repos/${repo}/releases/latest`;
 
             const response = await axios.get(url, {
@@ -82,7 +82,7 @@ export class SystemService {
 
             if (updateAvailable && isWindows) {
                 try {
-                    const repo = 'plix-labs/PlixMetrics';
+                    const repo = 'cer0Labs/PlixMetrics';
                     const url = `https://api.github.com/repos/${repo}/releases/latest`;
                     const { data } = await axios.get(url, { headers: { 'User-Agent': 'PlixMetrics-Server' } });
                     const asset = data.assets.find((a: any) => a.name.endsWith('.exe'));
@@ -161,7 +161,7 @@ export class SystemService {
         if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
 
         // 1. Get download URL
-        const releaseUrl = `https://api.github.com/repos/plix-labs/PlixMetrics/releases/latest`;
+        const releaseUrl = `https://api.github.com/repos/cer0Labs/PlixMetrics/releases/latest`;
         const { data } = await axios.get(releaseUrl);
         const asset = data.assets.find((a: any) => a.name.endsWith('.exe'));
 
